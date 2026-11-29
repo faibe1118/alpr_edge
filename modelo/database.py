@@ -3,6 +3,7 @@ import os
 import time
 import difflib
 from collections import Counter
+from typing import Optional
 
 DB_PATH = "alpr_edge.db"
 COOLDOWN_SEGUNDOS = 5
@@ -26,7 +27,13 @@ def inicializar_bd():
                   placa TEXT, 
                   estado TEXT, 
                   latencia_ms REAL,
+                  confianza_ocr REAL,
                   timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)''')
+
+    # Migración para instalaciones existentes creadas antes de guardar confianza OCR.
+    columnas = {row[1] for row in c.execute("PRAGMA table_info(historial_lecturas)")}
+    if "confianza_ocr" not in columnas:
+        c.execute("ALTER TABLE historial_lecturas ADD COLUMN confianza_ocr REAL")
     
     c.execute('''CREATE TABLE IF NOT EXISTS pruebas_campo
                  (id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,7 +75,7 @@ def son_similares(str1, str2):
     # ratio() > 0.8 cubre placas de 6 caracteres con 1 error (5/6 = 0.83)
     return difflib.SequenceMatcher(None, str1, str2).ratio() > 0.8
 
-def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float):
+def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float, confianza_ocr: Optional[float] = None):
     """
     Acumula lecturas y guarda en la base de datos solo la más repetida,
     evitando registros basura del primer fotograma.
@@ -96,6 +103,7 @@ def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float):
     if llave_buffer:
         # Añadir al expediente existente
         buffer_activo[llave_buffer]["lecturas"].append(placa_leida)
+        buffer_activo[llave_buffer]["confianzas"].append(confianza_ocr)
         buffer_activo[llave_buffer]["ultima_vez"] = tiempo_actual
         
         # Si ya reunimos suficientes fotogramas, tomamos la decisión final
@@ -109,8 +117,10 @@ def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float):
             
             conn = sqlite3.connect(DB_PATH)
             c = conn.cursor()
-            c.execute("INSERT INTO historial_lecturas (placa, estado, latencia_ms) VALUES (?, ?, ?)", 
-                      (placa_ganadora, estado_oficial, latencia_ms))
+            confianzas = [c for c in buffer_activo[llave_buffer]["confianzas"] if c is not None]
+            confianza_final = sum(confianzas) / len(confianzas) if confianzas else None
+            c.execute("INSERT INTO historial_lecturas (placa, estado, latencia_ms, confianza_ocr) VALUES (?, ?, ?, ?)",
+                      (placa_ganadora, estado_oficial, latencia_ms, confianza_final))
             conn.commit()
             conn.close()
             
@@ -124,6 +134,7 @@ def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float):
         # Es totalmente nueva, crear su primer expediente
         buffer_activo[placa_leida] = {
             "lecturas": [placa_leida],
+            "confianzas": [confianza_ocr],
             "ultima_vez": tiempo_actual
         }
     

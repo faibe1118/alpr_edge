@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALPR Edge - Pruebas de campo</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=3">
+  <link rel="stylesheet" href="/static/css/pruebas.css?v=3">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">▣</span><span>ALPR <strong>Edge</strong></span></div>
+    <p class="eyebrow">VISIÓN INTELIGENTE</p>
+    <p class="eyebrow workspace-label">ESPACIO DE TRABAJO</p>
+    <nav class="nav-list" aria-label="Navegación principal">
+      <a class="nav-item" href="/"><span>▦</span>Dashboard</a>
+      <a class="nav-item" href="/#live"><span>▣</span>Monitoreo en vivo</a>
+      <a class="nav-item" href="/#history"><span>◷</span>Historial</a>
+      <a class="nav-item active" href="/pruebas"><span>♧</span>Pruebas de campo</a>
+      <a class="nav-item" href="/#metrics"><span>⌁</span>Métricas</a>
+      <a class="nav-item" href="#config"><span>⚙</span>Configuración</a>
+    </nav>
+    <div class="camera-card">
+      <div class="camera-title"><span class="status-dot"></span> ESP32-CAM 01</div>
+      <div>Acceso principal - Canal 1</div>
+      <div>192.168.1.108</div>
+      <div class="online">EN LÍNEA</div>
+    </div>
+    <div class="sidebar-footer">◈ &nbsp; Edge AI + OCR<br><small>v1.4.2 - Sistema operativo</small></div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <h1>Pruebas de campo</h1>
+      <div class="top-status">
+        <span id="camera-status" class="pill offline"><i></i>Cámara desconectada</span>
+        <span id="processor-status" class="pill offline"><i></i>Procesador inactivo</span>
+        <strong id="clock">--:--:--</strong>
+        <span class="muted small">◷</span>
+        <span class="muted small">⚙</span>
+      </div>
+    </header>
+
+    <section class="page-heading">
+      <div>
+        <h2>Validación en condiciones reales</h2>
+        <p>Captura, evalúa y guarda evidencia de cada lectura en campo.</p>
+      </div>
+      <button class="date-button" type="button"><span id="today">Sesión actual</span><b>›</b></button>
+    </section>
+
+    <section class="field-grid">
+      <article class="panel capture-panel">
+        <div class="panel-header">
+          <div><h3>Captura de campo</h3><p>ESP32-CAM 01 - Acceso principal</p></div>
+          <span id="mode-badge" class="mode-badge paused">SIN SEÑAL</span>
+        </div>
+        <div class="test-stream"><img id="field-stream" src="/stream_pruebas" alt="Captura de campo para pruebas" style="display:none"><div id="field-offline" class="camera-placeholder" style="display:flex"></div></div>
+        <div class="stream-meta">
+          <span>Captura 640 x 480 px - ROI central</span>
+          <span id="stream-state">Activa el modo pruebas para comenzar</span>
+        </div>
+      </article>
+
+      <article class="panel evaluation-panel">
+        <div class="panel-header">
+          <div><h3>Evaluación en curso</h3><p id="evaluation-label">Modo de pruebas detenido</p></div>
+          <span class="evaluation-dot">●</span>
+        </div>
+        <div class="candidate-label">PLACA CANDIDATA</div>
+        <div class="candidate-plate" id="candidate-plate">-</div>
+        <div class="confidence-row"><span>Confianza OCR</span><strong id="candidate-confidence">-</strong></div>
+        <div class="progress-track"><span id="confidence-bar"></span></div>
+        <div class="consensus"><span>Consenso de lectura</span><strong id="consensus-count">0/5 frames</strong></div>
+        <div class="progress-track thin"><span id="consensus-bar"></span></div>
+        <p class="hint" id="evaluation-hint">Se requieren 5 lecturas coincidentes para guardar.</p>
+        <div class="timing-title">TIEMPOS DE PROCESAMIENTO</div>
+        <div class="timings">
+          <div><span>Captura</span><b id="time-capture">-</b><i><em></em></i></div>
+          <div><span>Transmisión</span><b id="time-transmission">-</b><i><em></em></i></div>
+          <div><span>Detección IA</span><b id="time-detection">-</b><i><em></em></i></div>
+          <div><span>OCR</span><b id="time-ocr">-</b><i><em></em></i></div>
+        </div>
+        <div class="total-time">Tiempo total <strong id="time-total">-</strong></div>
+      </article>
+    </section>
+
+    <section class="test-controls panel">
+      <div class="steps">
+        <div class="step active"><b>1</b><span>ESPERANDO<small>Vehículo en ROI</small></span></div>
+        <div class="step-arrow">→</div>
+        <div class="step"><b>2</b><span>EVALUANDO<small>Consenso en curso</small></span></div>
+        <div class="step-arrow">→</div>
+        <div class="step"><b>3</b><span>CASO GUARDADO<small>Al completar 5/5</small></span></div>
+      </div>
+      <div class="control-actions">
+        <button id="toggle-button" class="primary-action" type="button">Activar modo pruebas</button>
+        <a class="secondary-action" href="/pruebas/exportar">Exportar resultados CSV</a>
+      </div>
+    </section>
+
+    <section class="panel cases-panel">
+      <div class="panel-header">
+        <div><h3>Casos guardados <span class="count-badge" id="cases-count">0</span></h3><p>Sesión actual - Guardado automático al completar el consenso</p></div>
+        <span class="muted small">Evidencias locales</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Caso</th><th>Hora</th><th>Placa</th><th>Resultado</th><th>Confianza</th><th>Tiempo total</th><th>Consenso</th><th>Evidencias</th><th>Acción</th></tr></thead>
+          <tbody id="cases-body"><tr><td colspan="9" class="empty">Cargando casos...</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <footer>ALPR Edge - Las evidencias se almacenan localmente en esta estación <span id="updated-label">Actualizando automáticamente</span></footer>
+  </main>
+</div>
+<script src="/static/js/pruebas.js?v=2"></script>
+</body>
+</html>

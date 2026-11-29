@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALPR Edge — Dashboard</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=3">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">▣</span><span>ALPR <strong>Edge</strong></span></div>
+      <p class="eyebrow">VISIÓN INTELIGENTE</p>
+      <p class="eyebrow workspace-label">ESPACIO DE TRABAJO</p>
+      <nav class="nav-list" aria-label="Navegación principal">
+        <a class="nav-item active" href="/"><span>▦</span>Dashboard</a>
+        <a class="nav-item" href="#live"><span>▣</span>Monitoreo en vivo</a>
+        <a class="nav-item" href="#history"><span>◷</span>Historial</a>
+        <a class="nav-item" href="/pruebas"><span>♧</span>Pruebas de campo</a>
+        <a class="nav-item" href="#metrics"><span>⌁</span>Métricas</a>
+        <a class="nav-item" href="#config"><span>⚙</span>Configuración</a>
+      </nav>
+      <div class="camera-card">
+        <div class="camera-title"><span class="status-dot"></span> ESP32-CAM 01</div>
+        <div>Acceso principal · Canal 1</div>
+        <div>192.168.1.108</div>
+        <div class="online">EN LÍNEA</div>
+      </div>
+      <div class="sidebar-footer">◈ &nbsp; Edge AI + OCR<br><small>v1.4.2 · Sistema operativo</small></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <h1>Dashboard</h1>
+        <div class="top-status">
+          <span id="camera-status" class="pill offline"><i></i>Cámara desconectada</span>
+          <span id="processor-status" class="pill offline"><i></i>Procesador inactivo</span>
+          <strong id="clock">--:--:--</strong>
+          <span class="muted small">◷</span><span class="muted small">⚙</span>
+        </div>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <h2>Visibilidad en tiempo real</h2>
+          <p>Supervisa el acceso vehicular y el rendimiento de tu sistema ALPR.</p>
+        </div>
+        <button class="date-button" type="button"><span id="today">Hoy</span><b>›</b></button>
+      </section>
+
+      <section class="stats-grid" aria-label="Resumen de procesamiento">
+        <article class="stat-card"><div class="stat-label">Imágenes procesadas <span class="stat-icon blue">▣</span></div><strong id="processed">—</strong><small>En tiempo real</small></article>
+        <article class="stat-card"><div class="stat-label">Registradas <span class="stat-icon green">✓</span></div><strong id="registered">—</strong><small id="registered-detail">— del total</small></article>
+        <article class="stat-card"><div class="stat-label">No registradas <span class="stat-icon red">×</span></div><strong id="unregistered">—</strong><small id="unregistered-detail">— del total</small></article>
+        <article class="stat-card"><div class="stat-label">No concluyentes <span class="stat-icon yellow">!</span></div><strong id="inconclusive">—</strong><small id="inconclusive-detail">— del total</small></article>
+        <article class="stat-card"><div class="stat-label">Latencia promedio <span class="stat-icon blue">↗</span></div><strong><span id="latency">—</span><em> ms</em></strong><small>Objetivo &lt; 500 ms</small></article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel live-panel" id="live">
+          <div class="panel-header"><div><h3>Monitoreo en vivo</h3><p>ESP32-CAM 01 · Acceso principal</p></div><span id="live-badge" class="live-badge"><i></i> EN VIVO</span></div>
+          <div class="stream-frame"><img id="live-stream" src="/stream" alt="Video en vivo de la cámara" style="display:none"><div id="live-offline" class="camera-placeholder" style="display:flex"></div></div>
+          <div class="stream-meta"><span>ESP32-CAM 01</span><span>640 × 480</span><span>12 FPS</span><span class="active-text">● Detección automática activa</span></div>
+        </article>
+        <article class="panel detection-panel">
+          <div class="panel-header"><div><h3>Última detección</h3><p id="last-time">Esperando detecciones</p></div></div>
+          <div class="plate-preview"><img id="latest-stream" src="/stream" alt="Último fotograma procesado" style="display:none"><div id="latest-offline" class="camera-placeholder" style="display:flex">◌<div>Sin imagen disponible</div><small>La cámara no está activa</small></div></div>
+          <div class="last-plate" id="last-plate">—</div>
+          <div class="detection-status" id="last-status">Sin detecciones todavía</div>
+          <div class="detail-grid"><div><span>Confianza OCR</span><strong id="last-confidence">—</strong></div><div><span>Latencia total</span><strong id="last-latency">—</strong></div></div>
+          <a class="detail-link" href="#history">Ver detalle de la detección ↗</a>
+        </article>
+      </section>
+
+      <section class="lower-grid">
+        <article class="panel history-panel" id="history">
+          <div class="panel-header"><div><h3>Últimas detecciones</h3><p>Registros confirmados por consenso</p></div><a class="detail-link" href="#history">Ver historial →</a></div>
+          <div class="table-wrap"><table><thead><tr><th>Hora</th><th>Placa</th><th>Estado</th><th>Confianza</th><th>Latencia</th><th>Acción</th></tr></thead><tbody id="history-body"><tr><td colspan="6" class="empty">Cargando detecciones…</td></tr></tbody></table></div>
+        </article>
+        <article class="panel latency-panel" id="metrics">
+          <div class="panel-header"><div><h3>Latencia del sistema</h3><p>Últimos registros procesados</p></div><span class="muted small">Promedio</span></div>
+          <div class="big-latency"><strong id="latency-big">—</strong><span>ms prom.</span></div>
+          <div class="chart"><span class="chart-line"></span><div class="chart-axis"><span>500</span><span>0</span></div></div>
+          <div class="warning"><b>!</b><span><strong id="pending">0 lecturas</strong> pendientes de revisión<br><small>Revisa los casos no concluyentes</small></span></div>
+        </article>
+      </section>
+      <footer>ALPR Edge · Procesamiento local, decisiones en tiempo real <span>Datos actualizados automáticamente</span></footer>
+    </main>
+  </div>
+  <script src="/static/js/dashboard.js?v=2"></script>
+</body>
+</html>

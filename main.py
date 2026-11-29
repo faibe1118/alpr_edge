@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request, BackgroundTasks
-from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse
 import numpy as np
 import cv2
 import time
@@ -8,12 +9,16 @@ import io
 import csv
 import threading
 import sqlite3
+from datetime import datetime, timezone
 
 from modelo.procesamiento import ejecutar_modelo
 from modelo.database import inicializar_bd, obtener_pruebas_campo
 from modelo.evaluador import EvaluadorCampo
 
 app = FastAPI()
+
+app.mount("/static", StaticFiles(directory="./static"), name="static")
+app.mount("/evidencias", StaticFiles(directory="./evidencias"), name="evidencias")
 
 OUTPUT_DIR = "./output_images"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -22,6 +27,8 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 inicializar_bd()
 evaluador = EvaluadorCampo()
 procesando_lock = threading.Lock()
+ultima_comunicacion_camara = 0.0
+CAMERA_TIMEOUT_SECONDS = 10.0
 
 
 def _procesar_en_segundo_plano(img, t_captura_ms: float, t_transmision_ms: float):
@@ -34,6 +41,59 @@ def _procesar_en_segundo_plano(img, t_captura_ms: float, t_transmision_ms: float
         )
     finally:
         procesando_lock.release()
+
+
+# Dashboard general
+@app.get("/", response_class=HTMLResponse)
+def dashboard():
+    return FileResponse("./templates/dashboard.html")
+
+
+@app.get("/api/dashboard")
+def dashboard_data():
+    conn = sqlite3.connect("alpr_edge.db")
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT estado, COUNT(*) AS total FROM historial_lecturas GROUP BY estado")
+    conteos = {row["estado"]: row["total"] for row in cursor.fetchall()}
+    cursor.execute("SELECT AVG(latencia_ms) FROM historial_lecturas WHERE latencia_ms IS NOT NULL")
+    promedio = cursor.fetchone()[0] or 0.0
+    cursor.execute("""
+        SELECT placa, estado, latencia_ms, confianza_ocr, timestamp
+        FROM historial_lecturas
+        ORDER BY id DESC
+        LIMIT 8
+    """)
+    historial = [dict(row) for row in cursor.fetchall()]
+    conn.close()
+
+    ultima = historial[0] if historial else None
+    if ultima:
+        try:
+            marca_tiempo = datetime.strptime(ultima["timestamp"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            ultima["ago_segundos"] = max(0, int((datetime.now(timezone.utc) - marca_tiempo).total_seconds()))
+        except (ValueError, TypeError, OverflowError):
+            ultima["ago_segundos"] = 0
+
+    registradas = conteos.get("REGISTRADA", 0)
+    no_registradas = conteos.get("NO REGISTRADA", 0)
+    no_concluyentes = conteos.get("NO CONCLUYENTE", 0)
+    return {
+        "resumen": {
+            "total": registradas + no_registradas + no_concluyentes,
+            "registradas": registradas,
+            "no_registradas": no_registradas,
+            "no_concluyentes": no_concluyentes,
+            "latencia_promedio": round(promedio, 2),
+        },
+        "ultima": ultima,
+        "historial": historial,
+        "estado_sistema": {
+            "camara_conectada": (time.monotonic() - ultima_comunicacion_camara) < CAMERA_TIMEOUT_SECONDS,
+            "procesador_activo": procesando_lock.locked(),
+        },
+    }
 
 
 # 1. Endpoint para recibir la foto de la ESP32-CAM y medir t_transmision real
@@ -58,6 +118,8 @@ async def receive_image(request: Request, background_tasks: BackgroundTasks):
     img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
     if img is not None:
+        global ultima_comunicacion_camara
+        ultima_comunicacion_camara = time.monotonic()
         # Si el nodo sigue procesando el frame anterior, descarta este para evitar atraso en cola
         if procesando_lock.acquire(blocking=False):
             background_tasks.add_task(_procesar_en_segundo_plano, img, t_captura_ms, t_transmision_ms)
@@ -104,6 +166,42 @@ def video_feed_pruebas():
 # 5. Panel web de Pruebas de Campo
 @app.get("/pruebas", response_class=HTMLResponse)
 def panel_pruebas():
+    return FileResponse("./templates/pruebas.html")
+
+
+@app.get("/api/pruebas")
+def datos_pruebas():
+    columnas, filas = obtener_pruebas_campo()
+    casos = [dict(zip(columnas, fila)) for fila in filas[-20:]][::-1]
+    for caso in casos:
+        caso["evidencia_original"] = f"/evidencias/{os.path.basename(caso['img_original'])}" if caso.get("img_original") else None
+        caso["evidencia_recorte"] = f"/evidencias/{os.path.basename(caso['img_recorte'])}" if caso.get("img_recorte") else None
+    estado = evaluador.obtener_estado_json()
+    if estado["ultimo_caso"] is None and casos:
+        ultimo = casos[0]
+        estado["ultimo_caso"] = {
+            "id_caso": ultimo["id_caso"],
+            "placa": ultimo["texto_normalizado"] or ultimo["texto_ocr_crudo"] or "—",
+            "decision": ultimo["decision"],
+            "confianza": ultimo["confianza_ocr"],
+            "t_captura_ms": ultimo["t_captura_ms"],
+            "t_transmision_ms": ultimo["t_transmision_ms"],
+            "t_deteccion_ms": ultimo["t_deteccion_ms"],
+            "t_ocr_ms": ultimo["t_ocr_ms"],
+            "t_total_ms": ultimo["t_total_ms"],
+        }
+    return {
+        **estado,
+        "casos": casos,
+        "estado_sistema": {
+            "camara_conectada": (time.monotonic() - ultima_comunicacion_camara) < CAMERA_TIMEOUT_SECONDS,
+            "procesador_activo": procesando_lock.locked(),
+        },
+    }
+
+
+@app.get("/pruebas/legacy", response_class=HTMLResponse)
+def panel_pruebas_legacy():
     return """
     <!DOCTYPE html>
     <html lang="es">

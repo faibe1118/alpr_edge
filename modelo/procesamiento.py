@@ -248,11 +248,11 @@ def ejecutar_modelo(
             etiqueta = plate if plate else raw
             texto_final = f"INCIERTO: {etiqueta} ({latencia_ms:.0f}ms)"
             if not modo_pruebas_activo:
-                registrar_metrica_con_consenso(raw, latencia_ms)
+                registrar_metrica_con_consenso(raw, latencia_ms, conf_valor)
         else:
             estado = consultar_autorizacion(plate)
             if not modo_pruebas_activo:
-                registrar_metrica_con_consenso(plate, latencia_ms)
+                registrar_metrica_con_consenso(plate, latencia_ms, conf_valor)
             color = (0, 255, 0) if estado == "REGISTRADA" else (0, 0, 255)
             texto_final = f"{plate} - {estado} ({latencia_ms:.0f}ms)"
 

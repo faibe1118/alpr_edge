@@ -159,6 +159,11 @@ class EvaluadorCampo:
             "placa": registro["texto_normalizado"] or "---",
             "decision": decision,
             "motivo": motivo_no_concluyente,
+            "confianza": registro["confianza_ocr"],
+            "t_captura_ms": registro["t_captura_ms"],
+            "t_transmision_ms": registro["t_transmision_ms"],
+            "t_deteccion_ms": registro["t_deteccion_ms"],
+            "t_ocr_ms": registro["t_ocr_ms"],
             "t_total_ms": registro["t_total_ms"],
         }
 
