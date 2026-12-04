@@ -1,9 +1,11 @@
 import sqlite3
 import os
+import re
 import time
 import difflib
 from collections import Counter
 from typing import Optional
+import cv2
 
 DB_PATH = "alpr_edge.db"
 COOLDOWN_SEGUNDOS = 5
@@ -28,12 +30,15 @@ def inicializar_bd():
                   estado TEXT, 
                   latencia_ms REAL,
                   confianza_ocr REAL,
+                  imagen_path TEXT,
                   timestamp DATETIME DEFAULT CURRENT_TIMESTAMP)''')
 
     # Migración para instalaciones existentes creadas antes de guardar confianza OCR.
     columnas = {row[1] for row in c.execute("PRAGMA table_info(historial_lecturas)")}
     if "confianza_ocr" not in columnas:
         c.execute("ALTER TABLE historial_lecturas ADD COLUMN confianza_ocr REAL")
+    if "imagen_path" not in columnas:
+        c.execute("ALTER TABLE historial_lecturas ADD COLUMN imagen_path TEXT")
     
     c.execute('''CREATE TABLE IF NOT EXISTS pruebas_campo
                  (id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,7 +62,19 @@ def inicializar_bd():
     # Insertar placas de prueba simuladas
     placas_prueba = [('ABC12G',), ('XYZ987',), ('MOT01A',)]
     c.executemany("INSERT OR IGNORE INTO autorizados (placa) VALUES (?)", placas_prueba)
-    
+
+    # Aplicar también el límite al arrancar sobre instalaciones con historial previo.
+    c.execute("SELECT id, imagen_path FROM historial_lecturas ORDER BY id DESC LIMIT -1 OFFSET 25")
+    registros_antiguos = c.fetchall()
+    for _, ruta_antigua in registros_antiguos:
+        if ruta_antigua:
+            try:
+                os.remove(ruta_antigua)
+            except FileNotFoundError:
+                pass
+    if registros_antiguos:
+        c.executemany("DELETE FROM historial_lecturas WHERE id = ?", [(id_registro,) for id_registro, _ in registros_antiguos])
+
     conn.commit()
     conn.close()
 
@@ -75,7 +92,7 @@ def son_similares(str1, str2):
     # ratio() > 0.8 cubre placas de 6 caracteres con 1 error (5/6 = 0.83)
     return difflib.SequenceMatcher(None, str1, str2).ratio() > 0.8
 
-def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float, confianza_ocr: Optional[float] = None):
+def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float, confianza_ocr: Optional[float] = None, imagen=None):
     """
     Acumula lecturas y guarda en la base de datos solo la más repetida,
     evitando registros basura del primer fotograma.
@@ -104,6 +121,7 @@ def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float, confian
         # Añadir al expediente existente
         buffer_activo[llave_buffer]["lecturas"].append(placa_leida)
         buffer_activo[llave_buffer]["confianzas"].append(confianza_ocr)
+        buffer_activo[llave_buffer]["imagenes"].append(imagen.copy() if imagen is not None else None)
         buffer_activo[llave_buffer]["ultima_vez"] = tiempo_actual
         
         # Si ya reunimos suficientes fotogramas, tomamos la decisión final
@@ -119,12 +137,35 @@ def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float, confian
             c = conn.cursor()
             confianzas = [c for c in buffer_activo[llave_buffer]["confianzas"] if c is not None]
             confianza_final = sum(confianzas) / len(confianzas) if confianzas else None
-            c.execute("INSERT INTO historial_lecturas (placa, estado, latencia_ms, confianza_ocr) VALUES (?, ?, ?, ?)",
-                      (placa_ganadora, estado_oficial, latencia_ms, confianza_final))
+            imagenes = buffer_activo[llave_buffer]["imagenes"]
+            mejor_indice = max(range(len(imagenes)), key=lambda i: buffer_activo[llave_buffer]["confianzas"][i] or 0.0)
+            imagen_path = None
+            imagen_final = imagenes[mejor_indice]
+            if imagen_final is not None:
+                os.makedirs("./evidencias_normales", exist_ok=True)
+                placa_segura = re.sub(r"[^A-Z0-9_-]", "", placa_ganadora.upper()) or "SIN_PLACA"
+                nombre_imagen = f"normal_{int(tiempo_actual * 1000)}_{placa_segura}.jpg"
+                imagen_path = f"evidencias_normales/{nombre_imagen}"
+                cv2.imwrite(imagen_path, imagen_final)
+            c.execute("INSERT INTO historial_lecturas (placa, estado, latencia_ms, confianza_ocr, imagen_path) VALUES (?, ?, ?, ?, ?)",
+                      (placa_ganadora, estado_oficial, latencia_ms, confianza_final, imagen_path))
             conn.commit()
+
+            # El historial normal conserva solo las 25 detecciones más recientes.
+            c.execute("SELECT id, imagen_path FROM historial_lecturas ORDER BY id DESC LIMIT -1 OFFSET 25")
+            registros_antiguos = c.fetchall()
+            for _, ruta_antigua in registros_antiguos:
+                if ruta_antigua:
+                    try:
+                        os.remove(ruta_antigua)
+                    except FileNotFoundError:
+                        pass
+            if registros_antiguos:
+                c.executemany("DELETE FROM historial_lecturas WHERE id = ?", [(id_registro,) for id_registro, _ in registros_antiguos])
+                conn.commit()
             conn.close()
-            
-            # Pasar al cooldown y destruir el buffer
+
+            # Pasar al cooldown y destruir buffer
             cooldown_placas[placa_ganadora] = tiempo_actual
             del buffer_activo[llave_buffer]
             
@@ -135,6 +176,7 @@ def registrar_metrica_con_consenso(placa_leida: str, latencia_ms: float, confian
         buffer_activo[placa_leida] = {
             "lecturas": [placa_leida],
             "confianzas": [confianza_ocr],
+            "imagenes": [imagen.copy() if imagen is not None else None],
             "ultima_vez": tiempo_actual
         }
     

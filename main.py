@@ -16,9 +16,11 @@ from modelo.database import inicializar_bd, obtener_pruebas_campo
 from modelo.evaluador import EvaluadorCampo
 
 app = FastAPI()
+os.makedirs("./evidencias_normales", exist_ok=True)
 
 app.mount("/static", StaticFiles(directory="./static"), name="static")
 app.mount("/evidencias", StaticFiles(directory="./evidencias"), name="evidencias")
+app.mount("/evidencias_normales", StaticFiles(directory="./evidencias_normales"), name="evidencias_normales")
 
 OUTPUT_DIR = "./output_images"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -41,6 +43,55 @@ def _procesar_en_segundo_plano(img, t_captura_ms: float, t_transmision_ms: float
         )
     finally:
         procesando_lock.release()
+
+
+# Página informativa del proyecto
+@app.get("/acerca", response_class=HTMLResponse)
+def acerca():
+    return FileResponse("./templates/acerca.html")
+
+
+# Historial unificado
+@app.get("/historial", response_class=HTMLResponse)
+def historial():
+    return FileResponse("./templates/historial.html")
+
+
+@app.get("/api/historial")
+def datos_historial(tipo: str = "todos"):
+    conn = sqlite3.connect("alpr_edge.db")
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+    registros = []
+
+    if tipo in ("todos", "normal"):
+        cursor.execute("""
+            SELECT id, timestamp, placa, estado, confianza_ocr, latencia_ms, imagen_path
+            FROM historial_lecturas ORDER BY id DESC LIMIT 200
+        """)
+        registros.extend({
+            "id": row["id"], "tipo": "normal", "timestamp": row["timestamp"],
+            "placa": row["placa"], "resultado": row["estado"],
+            "confianza": row["confianza_ocr"], "latencia": row["latencia_ms"],
+            "imagen": f"/evidencias_normales/{os.path.basename(row['imagen_path'])}" if row["imagen_path"] else None,
+            "recorte": None,
+        } for row in cursor.fetchall())
+
+    if tipo in ("todos", "pruebas"):
+        columnas, filas = obtener_pruebas_campo()
+        registros_pruebas = [dict(zip(columnas, fila)) for fila in filas[-200:]]
+        registros.extend({
+            "id": caso["id_caso"], "tipo": "pruebas", "timestamp": caso["timestamp"],
+            "placa": caso["texto_normalizado"] or caso["texto_ocr_crudo"],
+            "resultado": caso["decision"], "confianza": caso["confianza_ocr"],
+            "latencia": caso["t_total_ms"],
+            "imagen": f"/evidencias/{os.path.basename(caso['img_original'])}" if caso.get("img_original") else None,
+            "recorte": f"/evidencias/{os.path.basename(caso['img_recorte'])}" if caso.get("img_recorte") else None,
+        } for caso in registros_pruebas)
+
+    conn.close()
+    registros.sort(key=lambda registro: registro["timestamp"] or "", reverse=True)
+    return {"tipo": tipo, "total": len(registros), "registros": registros}
 
 
 # Dashboard general

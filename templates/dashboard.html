@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ALPR Edge — Dashboard</title>
-  <link rel="stylesheet" href="/static/css/app.css?v=3">
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
 </head>
 <body>
   <div class="app-shell">
@@ -14,11 +14,10 @@
       <p class="eyebrow workspace-label">ESPACIO DE TRABAJO</p>
       <nav class="nav-list" aria-label="Navegación principal">
         <a class="nav-item active" href="/"><span>▦</span>Dashboard</a>
-        <a class="nav-item" href="#live"><span>▣</span>Monitoreo en vivo</a>
-        <a class="nav-item" href="#history"><span>◷</span>Historial</a>
+
+        <a class="nav-item" href="/historial"><span class="nav-icon history-icon" aria-hidden="true"></span>Historial</a>
         <a class="nav-item" href="/pruebas"><span>♧</span>Pruebas de campo</a>
-        <a class="nav-item" href="#metrics"><span>⌁</span>Métricas</a>
-        <a class="nav-item" href="#config"><span>⚙</span>Configuración</a>
+        <a class="nav-item" href="/acerca"><span>ⓘ</span>Acerca de</a>
       </nav>
       <div class="camera-card">
         <div class="camera-title"><span class="status-dot"></span> ESP32-CAM 01</div>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ALPR Edge - Historial</title>
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
+  <link rel="stylesheet" href="/static/css/historial.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">▣</span><span>ALPR <strong>Edge</strong></span></div>
+      <p class="eyebrow">VISION INTELIGENTE</p>
+      <p class="eyebrow workspace-label">ESPACIO DE TRABAJO</p>
+      <nav class="nav-list" aria-label="Navegación principal">
+        <a class="nav-item" href="/"><span>▦</span>Dashboard</a>
+
+        <a class="nav-item active" href="/historial"><span class="nav-icon history-icon" aria-hidden="true"></span>Historial</a>
+        <a class="nav-item" href="/pruebas"><span>♧</span>Pruebas de campo</a>
+        <a class="nav-item" href="/acerca">ⓘ Acerca de</a>>
+      </nav>
+      <div class="camera-card">
+        <div class="camera-title"><span class="status-dot"></span> ESP32-CAM 01</div>
+        <div>Acceso principal - Canal 1</div>
+        <div>192.168.1.108</div>
+        <div class="online">EN LÍNEA</div>
+      </div>
+      <div class="sidebar-footer">◈ &nbsp; Edge AI + OCR<br><small>v1.4.2 - Sistema operativo</small></div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <h1>Historial</h1>
+        <div class="top-status">
+          <span id="camera-status" class="pill offline"><i></i>Cámara desconectada</span>
+          <span class="muted small">◷</span>
+          <span class="muted small">⚙</span>
+        </div>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <h2>Historial de detecciones</h2>
+          <p>Consulta lecturas normales y casos de pruebas con sus evidencias.</p>
+        </div>
+        <a class="secondary-action" href="/pruebas/exportar">Exportar CSV</a>
+      </section>
+
+      <section class="history-toolbar panel">
+        <div class="history-tabs">
+          <button class="history-tab active" data-type="todos">Todas <span id="all-count">0</span></button>
+          <button class="history-tab" data-type="normal">Detecciones normales <span id="normal-count">0</span></button>
+          <button class="history-tab" data-type="pruebas">Pruebas de campo <span id="tests-count">0</span></button>
+        </div>
+        <input id="history-search" type="search" placeholder="Buscar por placa o resultado..." autocomplete="off">
+      </section>
+
+      <section class="panel history-list-panel">
+        <div class="panel-header">
+          <div><h3>Registros</h3><p id="history-summary">Cargando historial...</p></div>
+          <span class="muted small" id="history-updated">-</span>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="image-modal" class="image-modal" hidden>
+    <button id="modal-close" class="modal-close" type="button">×</button>
+    <img id="modal-image" alt="Evidencia ampliada">
+  </div>
+  <script src="/static/js/historial.js?v=1"></script>
+</body>
+</html>

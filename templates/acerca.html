@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALPR Edge - Acerca de</title>
+<link rel="stylesheet" href="/static/css/app.css?v=6">
+<link rel="stylesheet" href="/static/css/acerca.css?v=1">
+</head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+<div class="brand">ALPR <strong>Edge</strong></div>
+<p class="eyebrow">VISION INTELIGENTE</p>
+<p class="eyebrow workspace-label">ESPACIO DE TRABAJO</p>
+<nav class="nav-list">
+<a class="nav-item" href="/"><span>▦</span>Dashboard</a>
+<a class="nav-item" href="/historial"><span class="nav-icon history-icon"></span>Historial</a>
+<a class="nav-item" href="/pruebas"><span>♧</span>Pruebas de campo</a>
+<a class="nav-item active" href="/acerca"><span>ⓘ</span>Acerca de</a>
+</nav>
+</aside>
+<main class="main-content">
+<header class="topbar"><h1>Acerca de ALPR Edge</h1></header>
+<section class="page-heading"><div><h2>Plataforma de reconocimiento de placas</h2><p>Procesamiento local de imagenes recibidas desde una ESP32-CAM.</p></div></section>
+<section class="about-grid">
+<article class="panel about-card"><h3>El proyecto</h3><p>ALPR Edge recibe imagenes, detecta placas vehiculares, ejecuta OCR y consulta su autorizacion en tiempo real.</p><div class="about-tag">Procesamiento local</div></article>
+<article class="panel about-card"><h3>Tecnologias</h3><p>Python, FastAPI, OpenCV, ONNX Runtime, SQLite, Docker, Raspberry Pi y ESP32-CAM.</p></article>
+<article class="panel about-card"><h3>Modelos utilizados</h3><p>Detector de placas en formato ONNX, Fast Plate OCR, normalizacion de placas colombianas y consenso de lecturas por multiples frames.</p></article>
+<article class="panel about-card members-card"><h3>Integrantes del proyecto</h3><p>Los nombres de los integrantes se agregaran aqui.</p><div class="member-list"><div>Integrante 1</div><div>Integrante 2</div><div>Integrante 3</div></div></article>
+</section>
+<footer>ALPR Edge - Sistema de vision inteligente <span>Version 1.4.2</span></footer>
+</main>
+</div>
+</body>
+</html>
